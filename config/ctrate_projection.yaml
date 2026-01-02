@@ -1,0 +1,57 @@
+# Configuration for CT-RATE projection pipeline
+# This file demonstrates the available options for customizing projections
+
+projector:
+  # Projector type: 'fast' (uses DiffDRR on GPU)
+  type: 'fast'
+  
+  # Device selection: 'auto', 'cuda', 'cpu'
+  device: 'auto'
+  
+  # Projection spacing in mm (smaller = higher resolution, slower)
+  spacing: 0.5
+  
+  # Output image dimensions
+  height: 1024
+  width: 1024
+  
+  # Optional: manual detector positioning (advanced users)
+  # detector_distance: 1000  # Distance from center to detector in mm
+
+preprocessing:
+  # Hounsfield Unit value clipping range
+  clip_values: [-1024, 3071]  # [min_HU, max_HU]
+  
+  # Normalization method for output images
+  normalize_method: 'uint8'  # 'uint8' or 'minmax'
+
+# Optional: view-specific angles (advanced)
+# If not specified, uses standard anatomical views
+views:
+  PA:
+    # Standard PA view (default: alpha=0, beta=0, gamma=0)
+    alpha: 0.0
+    beta: 0.0
+    gamma: 0.0
+    
+  LR:
+    # Standard LR view (default: alpha=0, beta=0, gamma=pi/2)
+    alpha: 0.0
+    beta: 0.0
+    gamma: 1.5708  # pi/2 radians = 90 degrees
+
+# Output settings
+output:
+  # Save individual mask projections alongside CT projection
+  save_mask_projections: true
+  
+  # Image format for projections
+  image_format: 'png'  # 'png' or 'jpg'
+  
+  # JPEG quality (if using jpg format)
+  jpeg_quality: 95
+
+# Logging configuration
+logging:
+  level: 'INFO'  # 'DEBUG', 'INFO', 'WARNING', 'ERROR'
+  save_logs: true

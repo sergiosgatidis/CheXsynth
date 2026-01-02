@@ -197,21 +197,3 @@ class DicomConverter:
         return results
 
 
-def convert_dicom_folder_to_nifti(dicom_dir: Union[str, Path], 
-                                 output_file: Union[str, Path],
-                                 compression: bool = True,
-                                 force_reconvert: bool = False) -> None:
-    """
-    Simple function to convert a DICOM folder to NIfTI (backward compatibility).
-    
-    Args:
-        dicom_dir: Path to directory containing DICOM series
-        output_file: Path for output NIfTI file
-        compression: Whether to compress output
-        force_reconvert: Force reconversion even if output exists
-    """
-    converter = DicomConverter(
-        compression=compression,
-        force_reconvert=force_reconvert
-    )
-    converter.convert_series(dicom_dir, output_file)

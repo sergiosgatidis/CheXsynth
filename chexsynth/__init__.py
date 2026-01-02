@@ -9,18 +9,11 @@ __version__ = "0.1.0"
 __author__ = "Your Name"
 __email__ = "your.email@example.com"
 
-from . import core
+# Import modules
 from . import processing
 from . import projection
 from . import segmentation
 from . import utils
 from . import visualization
 
-__all__ = [
-    "core",
-    "processing", 
-    "projection",
-    "segmentation",
-    "utils",
-    "visualization"
-]
+__all__ = ["processing", "projection", "segmentation", "utils", "visualization"]

@@ -24,12 +24,12 @@ Example usage:
 """
 
 # Import main components
-from .pipeline import SegmentationPipeline, process_case
-from .dicom_converter import DicomConverter, convert_dicom_folder_to_nifti
-from .totalsegmentator import TotalSegmentatorWrapper, segment_nifti_file
-from .mask_operations import MaskOperator, combine_masks, compute_mask_overlap, compute_mask_difference
-from .crop_utils import VolumeCropper, crop_and_save_ct_and_masks
-from .target_structures import TargetStructureGenerator, generate_target_structures
+from .pipeline import SegmentationPipeline
+from .dicom_converter import DicomConverter
+from .totalsegmentator import TotalSegmentatorWrapper
+from .mask_operations import MaskOperator
+from .crop_utils import VolumeCropper
+from .target_structures import TargetStructureGenerator
 
 # Version info
 __version__ = "1.0.0"
@@ -38,7 +38,6 @@ __version__ = "1.0.0"
 __all__ = [
     # Main pipeline
     "SegmentationPipeline",
-    "process_case",
     
     # Individual components
     "DicomConverter",
@@ -46,16 +45,6 @@ __all__ = [
     "MaskOperator",
     "VolumeCropper",
     "TargetStructureGenerator",
-    
-    # Convenience functions (backward compatibility)
-    "convert_dicom_folder_to_nifti",
-    "segment_nifti_file",
-    "combine_masks",
-    "compute_mask_overlap",
-    "compute_mask_difference",
-    "crop_and_save_ct_and_masks",
-    "generate_target_structures",
 ]
-from .mask_utils import process_masks, generate_target_structures
 
 __all__ = ["TotalSegmentatorWrapper", "process_masks", "generate_target_structures"]

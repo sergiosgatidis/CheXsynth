@@ -59,7 +59,7 @@ class TargetStructureGenerator:
         'lung_upper_lobe_right', 'pulmonary_vein', 'heart_atrium_left', 
         'heart_atrium_right', 'heart_ventricle_left', 'heart_ventricle_right',
         'lung_vessels', 'scapula_left', 'scapula_right', 'sternum', 'stomach',
-        'subcutaneous_fat', 'superior_vena_cava', 'torso_fat', 'trachea', 
+        'subcutaneous_fat', 'superior_vena_cava', 'trachea', 
         'vertebrae_body'
     ] + [f'rib_left_{i}' for i in range(1, 13)] + [f'rib_right_{i}' for i in range(1, 13)]
     
@@ -375,15 +375,3 @@ class TargetStructureGenerator:
             }
 
 
-# Convenience function for backward compatibility
-def generate_target_structures(segmentation_dir: Union[str, Path],
-                              target_dir: Union[str, Path]) -> None:
-    """
-    Simple function to generate target structures (backward compatibility).
-    
-    Args:
-        segmentation_dir: Directory containing TotalSegmentator outputs
-        target_dir: Directory for processed target structures
-    """
-    generator = TargetStructureGenerator()
-    generator.generate_target_structures(segmentation_dir, target_dir)

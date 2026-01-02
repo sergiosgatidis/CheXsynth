@@ -350,38 +350,3 @@ class VolumeCropper:
         return new_affine
 
 
-# Convenience function for backward compatibility
-def crop_and_save_ct_and_masks(ct_file_path: Union[str, Path],
-                               mask_files_dir: Union[str, Path],
-                               output_dir: Union[str, Path],
-                               air_value: float = -1024.0,
-                               margin: int = 10) -> None:
-    """
-    Simple function to crop CT and all masks (backward compatibility).
-    
-    Args:
-        ct_file_path: Path to CT NIfTI file
-        mask_files_dir: Directory containing segmentation masks
-        output_dir: Output directory for cropped files
-        air_value: HU value for air/background
-        margin: Margin around bounding box
-    """
-    cropper = VolumeCropper(air_value=air_value, margin=margin)
-    
-    ct_file_path = Path(ct_file_path)
-    mask_files_dir = Path(mask_files_dir)
-    output_dir = Path(output_dir)
-    
-    # Find body mask
-    body_mask_file = mask_files_dir / "body.nii.gz"
-    if not body_mask_file.exists():
-        raise FileNotFoundError(f"Body mask not found: {body_mask_file}")
-    
-    # Crop CT
-    cropped_ct_path = output_dir / "cropped_ct.nii.gz"
-    cropper.crop_ct_volume(ct_file_path, body_mask_file, cropped_ct_path)
-    
-    # Crop all masks
-    cropper.crop_all_masks_in_directory(
-        mask_files_dir, ct_file_path, body_mask_file, output_dir
-    )

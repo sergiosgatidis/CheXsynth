@@ -424,20 +424,3 @@ class SegmentationPipeline:
         return results
 
 
-# Convenience functions for backward compatibility
-def process_case(dicom_dir: Union[str, Path],
-                output_dir: Union[str, Path],
-                config: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
-    """
-    Simple function to process a case (backward compatibility).
-    
-    Args:
-        dicom_dir: Directory containing DICOM series
-        output_dir: Output directory for processed results
-        config: Optional pipeline configuration
-        
-    Returns:
-        Dict containing processing results
-    """
-    pipeline = SegmentationPipeline(config)
-    return pipeline.process_dicom_case(dicom_dir, output_dir)

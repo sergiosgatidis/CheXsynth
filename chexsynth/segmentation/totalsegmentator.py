@@ -226,30 +226,3 @@ class TotalSegmentatorWrapper:
         return all(isinstance(roi, str) for roi in roi_subset)
 
 
-def segment_nifti_file(nifti_file: Union[str, Path],
-                      output_dir: Union[str, Path],
-                      tasks: Optional[List[str]] = None,
-                      device: str = "auto",
-                      fast: bool = True) -> Dict[str, Any]:
-    """
-    Simple function to segment a NIfTI file (backward compatibility).
-    
-    Args:
-        nifti_file: Path to input NIfTI file
-        output_dir: Directory for segmentation outputs
-        tasks: List of tasks to run
-        device: Device to use for segmentation
-        fast: Use fast processing mode
-        
-    Returns:
-        Dict containing segmentation results
-    """
-    wrapper = TotalSegmentatorWrapper(device=device, fast=fast)
-    
-    if tasks is None:
-        tasks = ["total"]
-    
-    if len(tasks) == 1:
-        return wrapper.segment_file(nifti_file, output_dir, tasks[0])
-    else:
-        return wrapper.segment_multiple_tasks(nifti_file, output_dir, tasks)
