@@ -13,7 +13,6 @@ from pathlib import Path
 import time
 
 try:
-    from .dicom_converter import DicomConverter
     from .totalsegmentator import TotalSegmentatorWrapper
     from .mask_operations import MaskOperator
     from .crop_utils import VolumeCropper
@@ -21,7 +20,6 @@ try:
     LOCAL_IMPORTS = True
 except ImportError:
     # Fallback for direct execution
-    from dicom_converter import DicomConverter
     from totalsegmentator import TotalSegmentatorWrapper
     from mask_operations import MaskOperator
     from crop_utils import VolumeCropper
@@ -33,7 +31,7 @@ class SegmentationPipeline:
     """
     Complete segmentation pipeline for medical image processing.
     
-    Orchestrates the full workflow from DICOM input to processed anatomical
+    Orchestrates the workflow from NIfTI input to processed anatomical
     structures ready for projection or further analysis.
     """
     
@@ -46,10 +44,6 @@ class SegmentationPipeline:
         """
         # Default configuration
         self.config = {
-            'dicom': {
-                'compression': True,
-                'force_reconvert': False
-            },
             'segmentation': {
                 'device': 'auto',
                 'fast': True,
@@ -75,11 +69,6 @@ class SegmentationPipeline:
             self._update_config(self.config, config)
         
         # Initialize components
-        self.dicom_converter = DicomConverter(
-            compression=self.config['dicom']['compression'],
-            force_reconvert=self.config['dicom']['force_reconvert']
-        )
-        
         self.segmentator = TotalSegmentatorWrapper(
             device=self.config['segmentation']['device'],
             fast=self.config['segmentation']['fast'],
@@ -105,97 +94,8 @@ class SegmentationPipeline:
             else:
                 base_config[key] = value
     
-    def process_dicom_case(self,
-                          dicom_dir: Union[str, Path],
-                          output_dir: Union[str, Path],
-                          case_id: Optional[str] = None) -> Dict[str, Any]:
-        """
-        Process a complete DICOM case through the segmentation pipeline.
-        
-        Args:
-            dicom_dir: Directory containing DICOM series
-            output_dir: Output directory for processed results
-            case_id: Optional case identifier for logging
-            
-        Returns:
-            Dict containing processing results and metadata
-        """
-        dicom_dir = Path(dicom_dir)
-        output_dir = Path(output_dir)
-        
-        if case_id is None:
-            case_id = dicom_dir.name
-        
-        self.logger.info(f"Processing case {case_id}: {dicom_dir}")
-        
-        # Initialize results tracking
-        results = {
-            'case_id': case_id,
-            'input_dir': str(dicom_dir),
-            'output_dir': str(output_dir),
-            'status': 'running',
-            'start_time': time.time(),
-            'steps': {},
-            'errors': []
-        }
-        
-        try:
-            # Step 1: DICOM to NIfTI conversion
-            results['steps']['dicom_conversion'] = self._step_dicom_conversion(
-                dicom_dir, output_dir, case_id
-            )
-            
-            # Step 2: Anatomical segmentation
-            nifti_file = output_dir / f"{case_id}.nii.gz"
-            if nifti_file.exists():
-                results['steps']['segmentation'] = self._step_segmentation(
-                    nifti_file, output_dir, case_id
-                )
-                
-                # Step 3: Target structure generation
-                if self.config['target_structures']['enabled']:
-                    results['steps']['target_structures'] = self._step_target_structures(
-                        output_dir, case_id
-                    )
-                
-                # Step 4: Volume cropping
-                if self.config['cropping']['enabled']:
-                    results['steps']['cropping'] = self._step_cropping(
-                        output_dir, case_id
-                    )
-                
-            results['status'] = 'completed'
-            results['end_time'] = time.time()
-            results['total_time'] = results['end_time'] - results['start_time']
-            
-            self.logger.info(f"Case {case_id} completed in {results['total_time']:.1f}s")
-            
-        except Exception as e:
-            results['status'] = 'failed'
-            results['error'] = str(e)
-            results['end_time'] = time.time()
-            
-            self.logger.error(f"Case {case_id} failed: {str(e)}")
-            
-        return results
-    
-    def _step_dicom_conversion(self,
-                              dicom_dir: Path,
-                              output_dir: Path,
-                              case_id: str) -> Dict[str, Any]:
-        """Execute DICOM to NIfTI conversion step."""
-        self.logger.info(f"Step 1: DICOM conversion for {case_id}")
-        
-        output_file = output_dir / f"{case_id}.nii.gz"
-        
-        try:
-            result = self.dicom_converter.convert_series(dicom_dir, output_file)
-            self.logger.info(f"DICOM conversion completed: {result['file_size']} bytes")
-            return result
-        except Exception as e:
-            self.logger.error(f"DICOM conversion failed: {str(e)}")
-            raise
-    
+
+
     def _step_segmentation(self,
                           nifti_file: Path,
                           output_dir: Path,
@@ -216,7 +116,16 @@ class SegmentationPipeline:
                     nifti_file, segmentation_dir, tasks
                 )
             
-            self.logger.info(f"Segmentation completed: {len(result.get('output_files', []))} masks")
+            # Count total output files across all tasks
+            total_files = 0
+            if isinstance(result, dict):
+                if 'n_masks' in result:
+                    total_files = result['n_masks']
+                else:
+                    # Multiple tasks result
+                    total_files = sum(r.get('n_masks', 0) for r in result.values() if isinstance(r, dict))
+            
+            self.logger.info(f"Segmentation completed: {total_files} masks")
             return result
         except Exception as e:
             self.logger.error(f"Segmentation failed: {str(e)}")
@@ -373,10 +282,10 @@ class SegmentationPipeline:
                            output_base_dir: Union[str, Path],
                            continue_on_error: bool = True) -> Dict[str, Dict[str, Any]]:
         """
-        Process multiple cases in batch mode.
+        Process multiple NIfTI cases in batch mode.
         
         Args:
-            input_cases: Dict mapping case_id -> input_path (DICOM dir or NIfTI file)
+            input_cases: Dict mapping case_id -> NIfTI file path
             output_base_dir: Base directory for all outputs
             continue_on_error: Continue processing if one case fails
             
@@ -386,21 +295,18 @@ class SegmentationPipeline:
         output_base_dir = Path(output_base_dir)
         results = {}
         
-        self.logger.info(f"Starting batch processing of {len(input_cases)} cases")
+        self.logger.info(f"Starting batch processing of {len(input_cases)} NIfTI cases")
         
         for case_id, input_path in input_cases.items():
             try:
                 case_output_dir = output_base_dir / case_id
                 input_path = Path(input_path)
                 
-                if input_path.is_dir():
-                    # DICOM directory
-                    result = self.process_dicom_case(input_path, case_output_dir, case_id)
-                elif input_path.suffix.lower() in ['.nii', '.gz']:
+                if input_path.suffix.lower() in ['.nii', '.gz']:
                     # NIfTI file
                     result = self.process_nifti_case(input_path, case_output_dir, case_id)
                 else:
-                    raise ValueError(f"Unknown input type: {input_path}")
+                    raise ValueError(f"Only NIfTI files supported: {input_path}")
                 
                 results[case_id] = result
                 

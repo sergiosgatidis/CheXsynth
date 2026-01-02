@@ -6,16 +6,17 @@ error handling, progress tracking, and result management.
 """
 
 import os
+import subprocess
 import logging
 from typing import Optional, List, Dict, Any, Union
 from pathlib import Path
+import shutil
 
-try:
-    from totalsegmentator.python_api import totalsegmentator
-    TOTALSEGMENTATOR_AVAILABLE = True
-except ImportError:
-    TOTALSEGMENTATOR_AVAILABLE = False
-    logging.warning("TotalSegmentator not available. Install with: pip install TotalSegmentator")
+# Check if TotalSegmentator command is available
+TOTALSEGMENTATOR_AVAILABLE = shutil.which("TotalSegmentator") is not None
+
+if not TOTALSEGMENTATOR_AVAILABLE:
+    logging.warning("TotalSegmentator command not found. Make sure it's installed and in PATH.")
 
 
 class TotalSegmentatorWrapper:
@@ -32,6 +33,12 @@ class TotalSegmentatorWrapper:
         "heartchambers_highres", "lung_vessels", "lung_nodules"
     ]
     
+    # Tasks that don't work with fast mode
+    SLOW_MODE_TASKS = [
+        "vertebrae_body", "tissue_types", "heartchambers_highres", 
+        "lung_vessels", "lung_nodules"
+    ]
+    
     AVAILABLE_TASKS = [
         "total", "body", "cerebral_bleed", "hip_implant", "coronary_arteries",
         "body", "lung_vessels", "covid", "cerebral_bleed", "hip_implant",
@@ -43,10 +50,10 @@ class TotalSegmentatorWrapper:
     ]
     
     def __init__(self,
-                 device: str = "auto",
+                 device: str = "cpu",  # Default to CPU to avoid CUDA memory issues
                  fast: bool = True,
                  roi_subset: Optional[List[str]] = None,
-                 multilabel: bool = True,
+                 multilabel: bool = False,  # Changed from True to False
                  verbose: bool = True):
         """
         Initialize TotalSegmentator wrapper.
@@ -84,7 +91,7 @@ class TotalSegmentatorWrapper:
                     task: str = "total",
                     **kwargs) -> Dict[str, Any]:
         """
-        Segment a single NIfTI file using TotalSegmentator.
+        Segment a single NIfTI file using TotalSegmentator command-line tool.
         
         Args:
             input_file: Path to input NIfTI file
@@ -112,24 +119,48 @@ class TotalSegmentatorWrapper:
         # Create output directory
         output_dir.mkdir(parents=True, exist_ok=True)
         
-        # Prepare arguments for TotalSegmentator
-        ts_kwargs = {
-            'input': str(input_file),
-            'output': str(output_dir),
-            'task': task,
-            'fast': self.fast,
-            'device': self.device,
-            'roi_subset': self.roi_subset,
-            'ml': self.multilabel,
-            'verbose': self.verbose,
-            **kwargs
-        }
-        
         try:
             self.logger.info(f"Starting segmentation: {input_file} -> {output_dir} (task: {task})")
             
-            # Run TotalSegmentator
-            totalsegmentator(**ts_kwargs)
+            # Build TotalSegmentator command
+            cmd = ["TotalSegmentator", "-i", str(input_file), "-o", str(output_dir)]
+            
+            # Add task
+            if task != "total":
+                cmd.extend(["-ta", task])
+            
+            # Add fast mode (disable for incompatible tasks)
+            if self.fast and task not in self.SLOW_MODE_TASKS:
+                cmd.append("-f")
+            
+            # Add device
+            if self.device != "auto":
+                cmd.extend(["-d", self.device])
+            
+            # Add multilabel
+            if self.multilabel:
+                cmd.append("-ml")
+            
+            # Add quiet mode (opposite of verbose)
+            if not self.verbose:
+                cmd.append("-q")
+            
+            # Add ROI subset if specified
+            if self.roi_subset:
+                cmd.extend(["-rs"] + self.roi_subset)
+            
+            self.logger.info(f"Running command: {' '.join(cmd)}")
+            
+            # Run TotalSegmentator command
+            result = subprocess.run(
+                cmd, 
+                capture_output=True, 
+                text=True, 
+                check=True
+            )
+            
+            if result.returncode != 0:
+                raise subprocess.CalledProcessError(result.returncode, cmd, result.stdout, result.stderr)
             
             # Validate outputs
             output_files = self._find_output_files(output_dir)
@@ -146,9 +177,15 @@ class TotalSegmentatorWrapper:
                 'task': task,
                 'output_files': output_files,
                 'device_used': self.device,
-                'n_masks': len(output_files)
+                'n_masks': len(output_files),
+                'stdout': result.stdout,
+                'stderr': result.stderr
             }
             
+        except subprocess.CalledProcessError as e:
+            error_msg = f"TotalSegmentator command failed (exit code {e.returncode}):\n{e.stderr}"
+            self.logger.error(f"Segmentation failed for {input_file}: {error_msg}")
+            raise ValueError(error_msg)
         except Exception as e:
             self.logger.error(f"Segmentation failed for {input_file}: {str(e)}")
             raise ValueError(f"TotalSegmentator failed: {str(e)}")
@@ -159,10 +196,11 @@ class TotalSegmentatorWrapper:
                               tasks: Optional[List[str]] = None) -> Dict[str, Dict[str, Any]]:
         """
         Run multiple segmentation tasks on the same input file.
+        All tasks output to the same directory (TotalSegmentator default behavior).
         
         Args:
             input_file: Path to input NIfTI file
-            output_dir: Base directory for segmentation outputs
+            output_dir: Directory for segmentation outputs (single directory for all tasks)
             tasks: List of tasks to run (uses DEFAULT_TASKS if None)
             
         Returns:
@@ -172,13 +210,13 @@ class TotalSegmentatorWrapper:
             tasks = self.DEFAULT_TASKS.copy()
         
         results = {}
-        base_output_dir = Path(output_dir)
+        output_dir = Path(output_dir)
         
+        # Run each task separately to handle fast/slow mode differences
+        # but all output to the same directory
         for task in tasks:
-            task_output_dir = base_output_dir / task
-            
             try:
-                result = self.segment_file(input_file, task_output_dir, task)
+                result = self.segment_file(input_file, output_dir, task)
                 results[task] = result
                 
             except Exception as e:
@@ -186,7 +224,7 @@ class TotalSegmentatorWrapper:
                 results[task] = {
                     'status': 'error',
                     'input_file': str(input_file),
-                    'output_dir': str(task_output_dir),
+                    'output_dir': str(output_dir),
                     'task': task,
                     'error': str(e)
                 }
@@ -199,8 +237,10 @@ class TotalSegmentatorWrapper:
             return []
         
         mask_files = []
-        for file_path in output_dir.rglob("*.nii.gz"):
-            mask_files.append(str(file_path.relative_to(output_dir)))
+        # Look for both .nii.gz and .nii files
+        for pattern in ["*.nii.gz", "*.nii"]:
+            for file_path in output_dir.rglob(pattern):
+                mask_files.append(str(file_path.relative_to(output_dir)))
         
         return sorted(mask_files)
     

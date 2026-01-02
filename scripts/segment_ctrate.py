@@ -394,17 +394,23 @@ class CTRateProcessor:
 
 def main():
     """Main processing function."""
+    import argparse
     
-    # Configuration
-    DATASET_PATH = "/mnt/SSD1/CT-RATE/dataset/data_volumes/dataset/train_fixed"
-    OUTPUT_PATH = "/mnt/SSD2/CT-RATE/processed_chexsynth"
+    parser = argparse.ArgumentParser(description='CT-RATE segmentation processing pipeline')
+    parser.add_argument('--input-dir', required=True, help='Input directory containing CT-RATE data')
+    parser.add_argument('--output-dir', required=True, help='Output directory for processed data')
+    parser.add_argument('--limit', type=int, help='Limit number of cases to process (for testing)')
+    parser.add_argument('--workers', type=int, default=4, help='Number of parallel workers')
+    parser.add_argument('--skip-existing', action='store_true', default=True, help='Skip already processed cases')
+    
+    args = parser.parse_args()
     
     # Custom configuration for CT-RATE processing
     config = {
         'segmentation': {
-            'device': 'gpu',  # Use GPU if available
-            'fast': True,     # Fast mode for quicker processing
-            'tasks': ['total'] # Comprehensive segmentation
+            'device': 'cpu',  # Use CPU to avoid CUDA memory issues
+            'fast': True,     # Fast mode for compatible tasks
+            'tasks': ["total", "body", "vertebrae_body", "tissue_types", "heartchambers_highres", "lung_vessels", "lung_nodules"] # All needed masks
         },
         'cropping': {
             'enabled': True,
@@ -415,15 +421,15 @@ def main():
     
     # Initialize processor
     processor = CTRateProcessor(
-        dataset_base_path=DATASET_PATH,
-        output_base_path=OUTPUT_PATH,
+        dataset_base_path=args.input_dir,
+        output_base_path=args.output_dir,
         config=config
     )
     
     # Process all cases
     results = processor.process_all_cases(
-        skip_existing=True,
-        max_cases=None  # Set to a number for testing, None for all cases
+        skip_existing=args.skip_existing,
+        max_cases=args.limit
     )
     
     # Print summary

@@ -25,7 +25,6 @@ Example usage:
 
 # Import main components
 from .pipeline import SegmentationPipeline
-from .dicom_converter import DicomConverter
 from .totalsegmentator import TotalSegmentatorWrapper
 from .mask_operations import MaskOperator
 from .crop_utils import VolumeCropper
@@ -40,11 +39,9 @@ __all__ = [
     "SegmentationPipeline",
     
     # Individual components
-    "DicomConverter",
     "TotalSegmentatorWrapper", 
     "MaskOperator",
     "VolumeCropper",
     "TargetStructureGenerator",
 ]
 
-__all__ = ["TotalSegmentatorWrapper", "process_masks", "generate_target_structures"]

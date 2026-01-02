@@ -22,9 +22,34 @@ Example usage:
     )
 """
 
-# Import main components
-from .fast_projector import FastProjector, normalize_to_uint8
-from .pipeline import ProjectionPipeline, project_case_simple
+# Import main components with graceful fallback
+try:
+    from .fast_projector import FastProjector, normalize_to_uint8
+    from .pipeline import ProjectionPipeline, project_case_simple
+    PROJECTION_AVAILABLE = True
+    
+    __all__ = ["FastProjector", "normalize_to_uint8", "ProjectionPipeline", "project_case_simple"]
+except ImportError as e:
+    PROJECTION_AVAILABLE = False
+    import warnings
+    warnings.warn(f"Projection capabilities not available due to missing dependencies: {e}")
+    
+    # Create placeholder classes to avoid import errors
+    class FastProjector:
+        def __init__(self, *args, **kwargs):
+            raise ImportError("DiffDRR not available. Install with: pip install diffdrr")
+    
+    def normalize_to_uint8(*args, **kwargs):
+        raise ImportError("DiffDRR not available. Install with: pip install diffdrr")
+        
+    class ProjectionPipeline:
+        def __init__(self, *args, **kwargs):
+            raise ImportError("DiffDRR not available. Install with: pip install diffdrr")
+    
+    def project_case_simple(*args, **kwargs):
+        raise ImportError("DiffDRR not available. Install with: pip install diffdrr")
+    
+    __all__ = ["FastProjector", "normalize_to_uint8", "ProjectionPipeline", "project_case_simple"]
 
 # Version info
 __version__ = "1.0.0"
