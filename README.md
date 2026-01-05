@@ -147,7 +147,7 @@ This project is licensed under the MIT License - see the `LICENSE` file for deta
 
 - [TotalSegmentator](https://github.com/wasserth/TotalSegmentator) for comprehensive anatomical segmentation
 - [DiffDRR](https://github.com/eigenvivek/DiffDRR) for fast GPU-accelerated projection
-- [CT-RATE](https://www.nature.com/articles/s41597-023-02174-3) dataset for chest CT data
+- [CT-RATE](https://arxiv.org/abs/2403.17834) dataset for chest CT data
 - Medical imaging community for open-source tools and datasets
 
 ## Citation
