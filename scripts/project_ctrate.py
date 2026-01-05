@@ -14,7 +14,6 @@ import glob
 import argparse
 import logging
 from pathlib import Path
-from concurrent.futures import ProcessPoolExecutor, as_completed
 from tqdm import tqdm
 import yaml
 
@@ -63,29 +62,27 @@ class CTRateProjector:
     def _get_default_config(self) -> dict:
         """Get default configuration for projection pipeline."""
         return {
-            'projector': {
-                'type': 'fast',
-                'device': 'auto',  # Will auto-detect GPU
-                'spacing': 0.5,    # 0.5mm spacing for high quality
-                'height': 1024,
-                'width': 1024
-            },
-            'preprocessing': {
-                'clip_values': [-1024, 3071],  # Standard HU range
-                'normalize_method': 'uint8'
-            }
+            'device': 'auto',  # Will auto-detect GPU
+            'sdd': 1800.0,
+            'height': 896,
+            'delx': 0.5,
+            'renderer': 'trilinear',
+            'bone_attenuation_multiplier': 2.0,
+            'n_points': 500
         }
     
     def find_cropped_cases(self) -> list:
         """Find all cases with cropped CT data."""
-        # Look for directories containing cropped_ct.nii.gz
+        # Look for directories containing cropped/cropped_ct.nii.gz
         case_dirs = []
         
         for case_dir in self.base_dir.iterdir():
             if case_dir.is_dir():
-                ct_file = case_dir / 'cropped_ct.nii.gz'
+                # Check for cropped subdirectory with cropped_ct.nii.gz
+                cropped_subdir = case_dir / 'cropped'
+                ct_file = cropped_subdir / 'cropped_ct.nii.gz'
                 if ct_file.exists():
-                    case_dirs.append(case_dir)
+                    case_dirs.append(cropped_subdir)  # Return cropped directory, not parent
         
         return sorted(case_dirs)
     
@@ -94,12 +91,13 @@ class CTRateProjector:
         Process a single case by creating projections.
         
         Args:
-            case_dir: Path to case directory containing cropped_ct.nii.gz and masks
+            case_dir: Path to cropped directory containing cropped_ct.nii.gz and masks
             
         Returns:
             Status message for the case
         """
-        case_name = case_dir.name
+        # Extract case name from parent directory (e.g., train_1 from .../train_1/cropped)
+        case_name = case_dir.parent.name
         output_case_dir = self.output_dir / case_name
         
         # Skip if already processed
@@ -113,8 +111,8 @@ class CTRateProjector:
             if not ct_file.exists():
                 return f"→ Skipping {case_name}, cropped_ct.nii.gz not found"
             
-            # Find all mask files
-            mask_files = list(case_dir.glob('*.nii.gz'))
+            # Find all mask files (excluding cropped_ct.nii.gz)
+            mask_files = list(case_dir.glob('cropped_*.nii.gz'))
             mask_files = [f for f in mask_files if f.name != 'cropped_ct.nii.gz']
             
             if not mask_files:
@@ -124,11 +122,11 @@ class CTRateProjector:
             output_case_dir.mkdir(parents=True, exist_ok=True)
             
             # Process with projection pipeline
-            results = self.pipeline.process_ct_with_masks(
-                ct_path=str(ct_file),
-                mask_paths=[str(f) for f in mask_files],
-                output_dir=str(output_case_dir),
-                views=[self.projection_view]
+            result = self.pipeline.project_case(
+                ct_file=ct_file,
+                masks_dir=case_dir,
+                output_dir=output_case_dir,
+                view=self.projection_view
             )
             
             # Check if projection was created successfully
@@ -140,12 +138,11 @@ class CTRateProjector:
         except Exception as e:
             return f"→ Error processing {case_name}: {str(e)}"
     
-    def process_all_cases(self, max_workers: int = 4, limit: int = None) -> None:
+    def process_all_cases(self, limit: int = None) -> None:
         """
-        Process all cases with parallel execution.
+        Process all cases sequentially.
         
         Args:
-            max_workers: Maximum number of worker processes
             limit: Optional limit on number of cases to process (for testing)
         """
         # Find all cases
@@ -160,17 +157,10 @@ class CTRateProjector:
         
         self.logger.info(f"Found {len(case_dirs)} cases to process with {self.projection_view} projections")
         
-        # Process cases in parallel
-        with ProcessPoolExecutor(max_workers=max_workers) as executor:
-            futures = {
-                executor.submit(self.process_case, case_dir): case_dir 
-                for case_dir in case_dirs
-            }
-            
-            for future in tqdm(as_completed(futures), total=len(futures), 
-                             desc=f"Creating {self.projection_view} projections"):
-                result = future.result()
-                self.logger.info(result)
+        # Process cases sequentially
+        for case_dir in tqdm(case_dirs, desc=f"Creating {self.projection_view} projections"):
+            result = self.process_case(case_dir)
+            self.logger.info(result)
         
         self.logger.info(f"Projection processing complete! Results saved to {self.output_dir}")
     
@@ -243,13 +233,6 @@ def main():
     )
     
     parser.add_argument(
-        '--workers',
-        type=int,
-        default=4,
-        help='Number of parallel workers (default: 4)'
-    )
-    
-    parser.add_argument(
         '--limit',
         type=int,
         help='Limit number of cases to process (for testing)'
@@ -292,7 +275,7 @@ def main():
         return
     
     # Process all cases
-    projector.process_all_cases(max_workers=args.workers, limit=args.limit)
+    projector.process_all_cases(limit=args.limit)
 
 
 if __name__ == '__main__':

@@ -117,7 +117,8 @@ class ProjectionPipeline:
         
         try:
             # Project CT volume
-            ct_output = output_dir / f"{ct_file.stem.replace('cropped_', '')}.png"
+            ct_output_name = ct_file.stem.replace('cropped_', '').replace('.nii', '')
+            ct_output = output_dir / f"{ct_output_name}.png"
             ct_result = self.projector.project_standard_view(
                 input_file=ct_file,
                 output_file=ct_output,
@@ -137,7 +138,8 @@ class ProjectionPipeline:
             
             for mask_file in mask_files:
                 try:
-                    mask_output = output_dir / f"{mask_file.stem.replace('cropped_', '')}.png"
+                    mask_output_name = mask_file.stem.replace('cropped_', '').replace('.nii', '')
+                    mask_output = output_dir / f"{mask_output_name}.png"
                     
                     mask_result = self.projector.project_standard_view(
                         input_file=mask_file,

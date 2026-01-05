@@ -152,9 +152,9 @@ ehthumbs.db
 Thumbs.db
 
 # Project specific
-data/
 logs/*.log
 temp/
+tmp/
 *.nii
 *.nii.gz
 *.dcm

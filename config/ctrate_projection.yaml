@@ -12,8 +12,8 @@ projector:
   spacing: 0.5
   
   # Output image dimensions
-  height: 1024
-  width: 1024
+  height: 896
+  width: 896
   
   # Optional: manual detector positioning (advanced users)
   # detector_distance: 1000  # Distance from center to detector in mm

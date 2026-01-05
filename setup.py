@@ -11,10 +11,10 @@ setup(
     version="0.1.0",
     author="Your Name",
     author_email="your.email@example.com",
-    description="Synthetic Chest X-ray Generation from 3D CT Volumes",
+    description="Synthetic Chest X-ray Generation from 3D CT Volumes with TotalSegmentator and DiffDRR",
     long_description=long_description,
     long_description_content_type="text/markdown",
-    url="https://github.com/yourusername/chexsynth",
+    url="https://github.com/sergiosgatidis/chexsynth",
     packages=find_packages(),
     classifiers=[
         "Development Status :: 3 - Alpha",
@@ -42,11 +42,6 @@ setup(
         "docs": [
             "sphinx>=5.0",
             "sphinx-rtd-theme>=1.0",
-        ],
-    },
-    entry_points={
-        "console_scripts": [
-            "chexsynth=chexsynth.cli.main:main",
         ],
     },
 )

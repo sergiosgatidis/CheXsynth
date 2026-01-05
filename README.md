@@ -2,51 +2,65 @@
 
 **Synthetic Chest X-ray Generation from 3D CT Volumes**
 
-CheXsynth is a Python package for generating synthetic chest radiographs from 3D CT volumes with projected segmentation labels. The package integrates TotalSegmentator for anatomical segmentation and advanced projection algorithms to create realistic synthetic X-rays.
+CheXsynth is a Python package for generating synthetic chest radiographs from 3D CT volumes with projected segmentation labels. The package integrates TotalSegmentator for comprehensive anatomical segmentation and DiffDRR for fast GPU-accelerated projection to create realistic synthetic X-rays.
 
 ## Features
 
-- **DICOM to NIfTI Conversion**: Robust handling of medical imaging formats
-- **TotalSegmentator Integration**: Automatic anatomical structure segmentation
-- **CT-to-X-ray Projection**: Advanced algorithms for realistic X-ray synthesis
-- **Segmentation Label Projection**: 3D-to-2D projection of anatomical labels
-- **Flexible Pipeline**: Configurable processing workflows
-- **Visualization Tools**: Built-in plotting and analysis utilities
+- **NIfTI Processing Pipeline**: Streamlined workflow for medical imaging data
+- **TotalSegmentator Integration**: 889 anatomical structures with automatic task selection
+- **Fast GPU Projection**: DiffDRR-powered projection with PA/LR views
+- **Comprehensive Segmentation**: Multiple tasks including organs, bones, vessels, and tissues
+- **Volume Cropping**: Automatic body-region cropping with air value replacement
+- **Target Structure Generation**: Clinically relevant structure combinations and post-processing
 
 ## Installation
 
-### From Source
+### Conda Environment Setup (Recommended)
 
 ```bash
-git clone https://github.com/yourusername/chexsynth.git
+# Create conda environment
+conda create -n chexsynth python=3.10
+conda activate chexsynth
+
+# Clone and install
+git clone https://github.com/sergiosgatidis/chexsynth.git
 cd CheXsynth
+pip install -r requirements.txt
 pip install -e .
 ```
 
-### Dependencies
+### Key Dependencies
 
-The package requires Python 3.8+ and several dependencies including:
+- **Python 3.8+** (tested with 3.10)
+- **TotalSegmentator 2.12.0+**: Anatomical structure segmentation
+- **DiffDRR 0.6.0+**: Fast GPU projection
+- **PyTorch**: Deep learning backend
+- **Medical imaging**: nibabel, SimpleITK
+- **Scientific computing**: NumPy, SciPy, PIL
 
-- Core scientific packages (NumPy, SciPy, pandas)
-- Medical imaging libraries (nibabel, pydicom, SimpleITK)
-- TotalSegmentator for anatomical segmentation
-- PyTorch for deep learning components
-- VTK/PyVista for 3D processing and visualization
-
-See `requirements.txt` for the complete list.
+See `requirements.txt` for the complete dependency list.
 
 ## Quick Start
 
 ```python
-from chexsynth.core import CheXsynthPipeline
+from chexsynth.segmentation import SegmentationPipeline
+from chexsynth.projection import ProjectionPipeline
 
-# Initialize the pipeline
-pipeline = CheXsynthPipeline(config_path="config/default.yaml")
+# Process CT volume with segmentation
+seg_pipeline = SegmentationPipeline()
+result = seg_pipeline.process_nifti_case(
+    nifti_file="/path/to/volume.nii.gz",
+    output_dir="/path/to/output",
+    case_id="case_001"
+)
 
-# Process a CT volume
-pipeline.process_case(
-    dicom_dir="/path/to/dicom/folder",
-    output_dir="/path/to/output"
+# Generate projections
+proj_pipeline = ProjectionPipeline()
+proj_result = proj_pipeline.project_case(
+    ct_file="/path/to/output/cropped/cropped_ct.nii.gz",
+    masks_dir="/path/to/output/cropped/",
+    output_dir="/path/to/projections",
+    view="PA"
 )
 ```
 
@@ -55,58 +69,77 @@ pipeline.process_case(
 ```
 CheXsynth/
 ├── chexsynth/              # Main package
-│   ├── core/              # Core pipeline functionality
-│   ├── processing/        # DICOM/NIfTI processing
-│   ├── projection/        # CT-to-X-ray projection
-│   ├── segmentation/      # TotalSegmentator integration
+│   ├── segmentation/      # TotalSegmentator pipeline
+│   │   ├── pipeline.py          # Complete segmentation workflow
+│   │   ├── totalsegmentator.py  # TotalSegmentator wrapper
+│   │   ├── mask_operations.py   # Mask combining operations
+│   │   ├── crop_utils.py        # Volume cropping utilities
+│   │   └── target_structures.py # Clinical structure generation
+│   ├── projection/        # Fast projection pipeline
+│   │   ├── pipeline.py          # Complete projection workflow
+│   │   └── fast_projector.py    # DiffDRR wrapper
+│   ├── core/              # Core functionality (placeholder)
+│   ├── processing/        # Processing utilities (placeholder)
 │   ├── utils/            # Utility functions
 │   └── visualization/    # Plotting and analysis
+├── scripts/              # Processing scripts
+│   ├── segment_ctrate.py      # CT-RATE segmentation script
+│   └── project_ctrate.py      # CT-RATE projection script
 ├── config/               # Configuration files
-├── data/                # Data directories
-├── examples/            # Example scripts and notebooks
-├── tests/               # Unit tests
-└── docs/                # Documentation
+├── examples/             # Example usage
+└── tests/               # Unit tests
 ```
 
 ## Usage Examples
 
-### Basic Pipeline
+### Processing CT-RATE Dataset
 
-```python
-import os
-from chexsynth.core import CheXsynthPipeline
+```bash
+# Run complete segmentation pipeline
+python scripts/segment_ctrate.py \
+    --input-dir /path/to/ctrate/dataset \
+    --output-dir /path/to/processed \
+    --limit 10
 
-# Set up paths
-dicom_dir = "/path/to/ct/dicom"
-output_dir = "/path/to/output"
+# Generate PA projections
+python scripts/project_ctrate.py \
+    --input-dir /path/to/processed \
+    --output-dir /path/to/projections/PA \
+    --view PA
 
-# Run pipeline
-pipeline = CheXsynthPipeline()
-pipeline.run_complete_workflow(dicom_dir, output_dir)
+# Generate LR projections  
+python scripts/project_ctrate.py \
+    --input-dir /path/to/processed \
+    --output-dir /path/to/projections/LR \
+    --view LR
 ```
 
-### Custom Processing
+### Python API Usage
 
 ```python
-from chexsynth.processing import convert_dicom_to_nifti
-from chexsynth.segmentation import TotalSegmentatorWrapper
-from chexsynth.projection import DRRGenerator
+from chexsynth.segmentation import SegmentationPipeline, TotalSegmentatorWrapper
+from chexsynth.projection import ProjectionPipeline, FastProjector
 
-# Convert DICOM to NIfTI
-nifti_path = convert_dicom_to_nifti(dicom_dir, "output.nii.gz")
+# Custom segmentation
+segmentator = TotalSegmentatorWrapper(device='cpu', fast=True)
+result = segmentator.segment_file(
+    input_file="volume.nii.gz",
+    output_dir="segmentation/",
+    task="total"
+)
 
-# Segment anatomical structures
-segmentator = TotalSegmentatorWrapper()
-masks = segmentator.segment(nifti_path, output_dir="segments/")
-
-# Generate synthetic X-rays
-drr_gen = DRRGenerator()
-xray = drr_gen.project(nifti_path, angle="PA")
+# Fast projection
+projector = FastProjector(device='auto')
+proj_result = projector.project_standard_view(
+    input_file="cropped_ct.nii.gz",
+    output_file="projection_PA.png", 
+    view="PA"
+)
 ```
 
 ## Configuration
 
-CheXsynth uses YAML configuration files to manage processing parameters. See `config/default.yaml` for available options.
+CheXsynth uses YAML configuration files to manage processing parameters. See `config/ctrate_projection.yaml` for projection settings and examples in the scripts for segmentation configuration.
 
 ## Contributing
 
@@ -118,7 +151,9 @@ This project is licensed under the MIT License - see the `LICENSE` file for deta
 
 ## Acknowledgments
 
-- [TotalSegmentator](https://github.com/wasserth/TotalSegmentator) for anatomical segmentation
+- [TotalSegmentator](https://github.com/wasserth/TotalSegmentator) for comprehensive anatomical segmentation
+- [DiffDRR](https://github.com/eigenvivek/DiffDRR) for fast GPU-accelerated projection
+- [CT-RATE](https://www.nature.com/articles/s41597-023-02174-3) dataset for chest CT data
 - Medical imaging community for open-source tools and datasets
 
 ## Citation
@@ -130,6 +165,6 @@ If you use CheXsynth in your research, please cite:
   title={CheXsynth: Synthetic Chest X-ray Generation from 3D CT Volumes},
   author={Your Name},
   year={2026},
-  url={https://github.com/yourusername/chexsynth}
+  url={https://github.com/sergiosgatidis/chexsynth}
 }
 ```
