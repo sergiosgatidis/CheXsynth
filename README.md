@@ -75,19 +75,13 @@ CheXsynth/
 │   │   ├── mask_operations.py   # Mask combining operations
 │   │   ├── crop_utils.py        # Volume cropping utilities
 │   │   └── target_structures.py # Clinical structure generation
-│   ├── projection/        # Fast projection pipeline
-│   │   ├── pipeline.py          # Complete projection workflow
-│   │   └── fast_projector.py    # DiffDRR wrapper
-│   ├── core/              # Core functionality (placeholder)
-│   ├── processing/        # Processing utilities (placeholder)
-│   ├── utils/            # Utility functions
-│   └── visualization/    # Plotting and analysis
+│   └── projection/        # Fast projection pipeline
+│       ├── pipeline.py          # Complete projection workflow
+│       └── fast_projector.py    # DiffDRR wrapper
 ├── scripts/              # Processing scripts
 │   ├── segment_ctrate.py      # CT-RATE segmentation script
 │   └── project_ctrate.py      # CT-RATE projection script
-├── config/               # Configuration files
-├── examples/             # Example usage
-└── tests/               # Unit tests
+└── config/               # Configuration files
 ```
 
 ## Usage Examples
