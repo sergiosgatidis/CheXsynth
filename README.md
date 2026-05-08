@@ -23,16 +23,25 @@ CheXsynth is organized as a two-stage pipeline:
 2. Project the cropped CT and masks into synthetic radiographic views.
 
 ```mermaid
-flowchart LR
-    A[Input CT volume<br/>NIfTI] --> B[SegmentationPipeline<br/>TotalSegmentator tasks]
+flowchart TD
+    A[Input CT volume<br/>NIfTI] --> B[Segmentation pipeline<br/>TotalSegmentator tasks]
     B --> C[Target structure generation]
     C --> D[Body-region cropping]
-    D --> E[Cropped CT + cropped masks]
-    E --> F[ProjectionPipeline<br/>DiffDRR]
+    D --> E[Cropped CT<br/>and masks]
+
+    E --> F[Projection pipeline<br/>DiffDRR]
     F --> G[PA projection]
     F --> H[LR projection]
-    G --> I[CT DRR + mask projections]
+    G --> I[CT DRR<br/>and mask projections]
     H --> I
+
+    classDef input fill:#eef6ff,stroke:#3b82f6,stroke-width:1.5px,color:#0f172a;
+    classDef process fill:#f8fafc,stroke:#64748b,stroke-width:1.2px,color:#0f172a;
+    classDef output fill:#ecfdf5,stroke:#10b981,stroke-width:1.5px,color:#0f172a;
+
+    class A input;
+    class B,C,D,E,F process;
+    class G,H,I output;
 ```
 
 Typical outputs are:
