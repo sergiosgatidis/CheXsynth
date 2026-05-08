@@ -4,6 +4,8 @@
 
 CheXsynth is a Python package for generating synthetic chest radiographs from 3D CT volumes with projected segmentation labels. The package integrates TotalSegmentator for comprehensive anatomical segmentation and DiffDRR for fast GPU-accelerated projection to create realistic synthetic X-rays.
 
+It is designed for a practical research workflow: start from volumetric chest CT, derive anatomically meaningful masks, crop to the relevant body region, and generate aligned PA or lateral DRR-style projections for the CT and selected structures.
+
 ## Features
 
 - **NIfTI Processing Pipeline**: Streamlined workflow for medical imaging data
@@ -12,6 +14,33 @@ CheXsynth is a Python package for generating synthetic chest radiographs from 3D
 - **Comprehensive Segmentation**: Multiple tasks including organs, bones, vessels, and tissues
 - **Volume Cropping**: Automatic body-region cropping with air value replacement
 - **Target Structure Generation**: Clinically relevant structure combinations and post-processing
+
+## Workflow
+
+CheXsynth is organized as a two-stage pipeline:
+
+1. Segment and prepare the CT volume.
+2. Project the cropped CT and masks into synthetic radiographic views.
+
+```mermaid
+flowchart LR
+    A[Input CT volume<br/>NIfTI] --> B[SegmentationPipeline<br/>TotalSegmentator tasks]
+    B --> C[Target structure generation]
+    C --> D[Body-region cropping]
+    D --> E[Cropped CT + cropped masks]
+    E --> F[ProjectionPipeline<br/>DiffDRR]
+    F --> G[PA projection]
+    F --> H[LR projection]
+    G --> I[CT DRR + mask projections]
+    H --> I
+```
+
+Typical outputs are:
+
+- cropped CT volumes ready for projection
+- anatomically aligned mask volumes
+- PA and LR DRR-like projections for the CT and selected masks
+- logs and run summaries for dataset-scale processing
 
 ## Installation
 
@@ -81,6 +110,7 @@ CheXsynth/
 ├── scripts/              # Processing scripts
 │   ├── segment_ctrate.py      # CT-RATE segmentation script
 │   └── project_ctrate.py      # CT-RATE projection script
+├── example_notebook/     # End-to-end projection walkthrough notebook
 └── config/               # Configuration files
 ```
 
@@ -108,6 +138,12 @@ python scripts/project_ctrate.py \
     --view LR
 ```
 
+In practice, the dataset-scale flow is:
+
+1. Run `segment_ctrate.py` to produce segmentations and cropped volumes.
+2. Run `project_ctrate.py` to generate PA or LR projections from those cropped outputs.
+3. Use the walkthrough notebook in `example_notebook/` for interactive inspection and qualitative checks.
+
 ### Python API Usage
 
 ```python
@@ -133,7 +169,12 @@ proj_result = projector.project_standard_view(
 
 ## Configuration
 
-CheXsynth uses YAML configuration files to manage processing parameters. See `config/ctrate_projection.yaml` for projection settings and examples in the scripts for segmentation configuration.
+CheXsynth uses YAML configuration files to manage processing parameters. Pass `--config config/ctrate_projection.yaml` to `scripts/project_ctrate.py` to control projector settings, view angles, output format, preprocessing, and logging. View angles in that file are expressed in radians.
+
+The default validated views are:
+
+- `PA`: `alpha=0.0`, `beta=0.0`, `gamma=0.0`
+- `LR`: `alpha=1.5708`, `beta=0.0`, `gamma=0.0`
 
 ## Contributing
 

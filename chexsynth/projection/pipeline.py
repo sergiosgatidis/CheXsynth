@@ -48,10 +48,17 @@ class ProjectionPipeline:
             'bone_attenuation_multiplier': 2.0,
             'n_points': 500
         }
+        self.image_format = 'png'
+        self.jpeg_quality = 95
+        self.save_mask_projections = True
         
         # Update with provided config
         if projector_config:
-            self.projector_config.update(projector_config)
+            config = dict(projector_config)
+            self.image_format = config.pop('image_format', self.image_format).lstrip('.').lower()
+            self.jpeg_quality = int(config.pop('jpeg_quality', self.jpeg_quality))
+            self.save_mask_projections = bool(config.pop('save_mask_projections', self.save_mask_projections))
+            self.projector_config.update(config)
         
         self.default_view = default_view
         self.projector = FastProjector(**self.projector_config)
@@ -68,6 +75,7 @@ class ProjectionPipeline:
         Project a complete case (CT + all masks) using consistent parameters.
         
         Args:
+        
             ct_file: Path to CT NIfTI file
             masks_dir: Directory containing segmentation masks
             output_dir: Output directory for projections
@@ -118,12 +126,13 @@ class ProjectionPipeline:
         try:
             # Project CT volume
             ct_output_name = ct_file.stem.replace('cropped_', '').replace('.nii', '')
-            ct_output = output_dir / f"{ct_output_name}.png"
+            ct_output = output_dir / f"{ct_output_name}.{self.image_format}"
             ct_result = self.projector.project_standard_view(
                 input_file=ct_file,
                 output_file=ct_output,
                 view=view,
-                is_mask=False
+                is_mask=False,
+                jpeg_quality=self.jpeg_quality
             )
             results['ct_projection'] = ct_result
             results['total_files'] += 1
@@ -134,38 +143,40 @@ class ProjectionPipeline:
                 results['failed_projections'] += 1
             
             # Find and project all mask files
-            mask_files = self._find_mask_files(masks_dir, exclude_masks + [ct_file.name])
-            
-            for mask_file in mask_files:
-                try:
-                    mask_output_name = mask_file.stem.replace('cropped_', '').replace('.nii', '')
-                    mask_output = output_dir / f"{mask_output_name}.png"
-                    
-                    mask_result = self.projector.project_standard_view(
-                        input_file=mask_file,
-                        output_file=mask_output,
-                        view=view,
-                        is_mask=True
-                    )
-                    
-                    results['mask_projections'][mask_file.name] = mask_result
-                    results['total_files'] += 1
-                    
-                    if mask_result['status'] == 'success':
-                        results['successful_projections'] += 1
-                    else:
-                        results['failed_projections'] += 1
+            if self.save_mask_projections:
+                mask_files = self._find_mask_files(masks_dir, exclude_masks + [ct_file.name])
+                
+                for mask_file in mask_files:
+                    try:
+                        mask_output_name = mask_file.stem.replace('cropped_', '').replace('.nii', '')
+                        mask_output = output_dir / f"{mask_output_name}.{self.image_format}"
                         
-                except Exception as e:
-                    error_msg = f"Failed to project mask {mask_file.name}: {str(e)}"
-                    self.logger.error(error_msg)
-                    results['errors'].append(error_msg)
-                    results['mask_projections'][mask_file.name] = {
-                        'status': 'error',
-                        'error': str(e)
-                    }
-                    results['failed_projections'] += 1
-                    results['total_files'] += 1
+                        mask_result = self.projector.project_standard_view(
+                            input_file=mask_file,
+                            output_file=mask_output,
+                            view=view,
+                            is_mask=True,
+                            jpeg_quality=self.jpeg_quality
+                        )
+                        
+                        results['mask_projections'][mask_file.name] = mask_result
+                        results['total_files'] += 1
+                        
+                        if mask_result['status'] == 'success':
+                            results['successful_projections'] += 1
+                        else:
+                            results['failed_projections'] += 1
+                            
+                    except Exception as e:
+                        error_msg = f"Failed to project mask {mask_file.name}: {str(e)}"
+                        self.logger.error(error_msg)
+                        results['errors'].append(error_msg)
+                        results['mask_projections'][mask_file.name] = {
+                            'status': 'error',
+                            'error': str(e)
+                        }
+                        results['failed_projections'] += 1
+                        results['total_files'] += 1
             
             self.logger.info(f"Projection completed: {results['successful_projections']}/{results['total_files']} successful")
             

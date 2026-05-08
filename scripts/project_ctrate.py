@@ -8,12 +8,11 @@ and creates projections using the CheXsynth projection pipeline.
 Supports PA (posterior-anterior) and LR (left-right) projection views.
 """
 
-import os
 import sys
-import glob
 import argparse
 import logging
 from pathlib import Path
+from typing import Any, Dict, Optional, Tuple
 from tqdm import tqdm
 import yaml
 
@@ -23,9 +22,28 @@ sys.path.insert(0, str(Path(__file__).parent.parent))
 from chexsynth.projection import ProjectionPipeline
 
 # Simple logging setup
-def setup_logging():
-    logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(levelname)s - %(message)s')
-    return logging.getLogger(__name__)
+def setup_logging(output_dir: Path, level: str = 'INFO', save_logs: bool = True):
+    log_level = getattr(logging, str(level).upper(), logging.INFO)
+    logger = logging.getLogger(__name__)
+    logger.setLevel(log_level)
+    logger.handlers.clear()
+
+    formatter = logging.Formatter('%(asctime)s - %(levelname)s - %(message)s')
+
+    stream_handler = logging.StreamHandler()
+    stream_handler.setLevel(log_level)
+    stream_handler.setFormatter(formatter)
+    logger.addHandler(stream_handler)
+
+    if save_logs:
+        log_file = output_dir / 'projection.log'
+        file_handler = logging.FileHandler(log_file)
+        file_handler.setLevel(log_level)
+        file_handler.setFormatter(formatter)
+        logger.addHandler(file_handler)
+
+    logger.propagate = False
+    return logger
 
 
 class CTRateProjector:
@@ -54,10 +72,11 @@ class CTRateProjector:
         self.output_dir.mkdir(parents=True, exist_ok=True)
         
         # Initialize projection pipeline
-        self.config = config or self._get_default_config()
+        self.config, logging_config = self._normalize_config(config)
+        self.output_extension = self.config.get('image_format', 'png').lstrip('.').lower()
+        self.save_mask_projections = bool(self.config.get('save_mask_projections', True))
+        self.logger = setup_logging(self.output_dir, logging_config['level'], logging_config['save_logs'])
         self.pipeline = ProjectionPipeline(self.config)
-        
-        self.logger = setup_logging()
         
     def _get_default_config(self) -> dict:
         """Get default configuration for projection pipeline."""
@@ -68,8 +87,74 @@ class CTRateProjector:
             'delx': 0.5,
             'renderer': 'trilinear',
             'bone_attenuation_multiplier': 2.0,
-            'n_points': 500
+            'n_points': 500,
+            'width': None,
+            'clip_values': None,
+            'normalize_method': 'uint8',
+            'image_format': 'png',
+            'jpeg_quality': 95,
+            'save_mask_projections': True
         }
+
+    def _normalize_config(self, config: Optional[Dict[str, Any]]) -> Tuple[Dict[str, Any], Dict[str, str]]:
+        """Normalize nested YAML config into the flat runtime settings used by the pipeline."""
+        normalized = self._get_default_config()
+        logging_config = {'level': 'INFO', 'save_logs': True}
+
+        if not config:
+            return normalized, logging_config
+
+        if 'projector' not in config and 'views' not in config and 'output' not in config and 'logging' not in config:
+            normalized.update(config)
+            return normalized, logging_config
+
+        projector_config = config.get('projector', {})
+        projector_type = projector_config.get('type', 'fast')
+        if projector_type != 'fast':
+            raise ValueError(f"Unsupported projector type: {projector_type}")
+
+        if 'device' in projector_config:
+            normalized['device'] = projector_config['device']
+        if 'height' in projector_config:
+            normalized['height'] = int(projector_config['height'])
+        if 'width' in projector_config:
+            normalized['width'] = int(projector_config['width'])
+        if 'spacing' in projector_config:
+            normalized['delx'] = float(projector_config['spacing'])
+
+        preprocessing_config = config.get('preprocessing', {})
+        if 'clip_values' in preprocessing_config and preprocessing_config['clip_values'] is not None:
+            clip_min, clip_max = preprocessing_config['clip_values']
+            normalized['clip_values'] = (float(clip_min), float(clip_max))
+        if 'normalize_method' in preprocessing_config:
+            normalized['normalize_method'] = str(preprocessing_config['normalize_method']).lower()
+
+        view_config = config.get('views', {})
+        if view_config:
+            normalized['standard_projections'] = {
+                view_name.upper(): {
+                    'alpha': float(angles['alpha']),
+                    'beta': float(angles['beta']),
+                    'gamma': float(angles['gamma'])
+                }
+                for view_name, angles in view_config.items()
+            }
+
+        output_config = config.get('output', {})
+        if 'image_format' in output_config:
+            normalized['image_format'] = str(output_config['image_format']).lstrip('.').lower()
+        if 'jpeg_quality' in output_config:
+            normalized['jpeg_quality'] = int(output_config['jpeg_quality'])
+        if 'save_mask_projections' in output_config:
+            normalized['save_mask_projections'] = bool(output_config['save_mask_projections'])
+
+        logging_section = config.get('logging', {})
+        if 'level' in logging_section:
+            logging_config['level'] = str(logging_section['level']).upper()
+        if 'save_logs' in logging_section:
+            logging_config['save_logs'] = bool(logging_section['save_logs'])
+
+        return normalized, logging_config
     
     def find_cropped_cases(self) -> list:
         """Find all cases with cropped CT data."""
@@ -100,9 +185,9 @@ class CTRateProjector:
         case_name = case_dir.parent.name
         output_case_dir = self.output_dir / case_name
         
-        # Skip if already processed
-        expected_projection = output_case_dir / f"projection_{self.projection_view}.png"
-        if expected_projection.exists():
+        # Skip if already processed (check for main CT projection)
+        ct_projection = output_case_dir / f"ct.{self.output_extension}"
+        if ct_projection.exists():
             return f"→ Skipping {case_name}, projection already exists"
         
         try:
@@ -115,7 +200,7 @@ class CTRateProjector:
             mask_files = list(case_dir.glob('cropped_*.nii.gz'))
             mask_files = [f for f in mask_files if f.name != 'cropped_ct.nii.gz']
             
-            if not mask_files:
+            if not mask_files and self.save_mask_projections:
                 return f"→ Skipping {case_name}, no mask files found"
             
             # Create output directory
@@ -130,7 +215,7 @@ class CTRateProjector:
             )
             
             # Check if projection was created successfully
-            if expected_projection.exists():
+            if ct_projection.exists():
                 return f"→ Processed {case_name} ({self.projection_view} projection)"
             else:
                 return f"→ Warning: {case_name} processed but projection file not found"
@@ -198,8 +283,8 @@ class CTRateProjector:
         processed_cases = 0
         
         for case_dir in case_dirs:
-            projection_file = case_dir / f"projection_{self.projection_view}.png"
-            if projection_file.exists():
+            ct_projection_file = case_dir / f"ct.{self.output_extension}"
+            if ct_projection_file.exists():
                 processed_cases += 1
         
         return {

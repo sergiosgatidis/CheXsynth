@@ -1,5 +1,6 @@
-# Configuration for CT-RATE projection pipeline
-# This file demonstrates the available options for customizing projections
+# Configuration for the CT-RATE projection pipeline.
+# This file is consumed by scripts/project_ctrate.py via --config.
+# View angles are expressed in radians.
 
 projector:
   # Projector type: 'fast' (uses DiffDRR on GPU)
@@ -8,44 +9,44 @@ projector:
   # Device selection: 'auto', 'cuda', 'cpu'
   device: 'auto'
   
-  # Projection spacing in mm (smaller = higher resolution, slower)
+  # Projection pixel spacing in mm (smaller = higher resolution, slower)
   spacing: 0.5
   
   # Output image dimensions
   height: 896
   width: 896
   
-  # Optional: manual detector positioning (advanced users)
-  # detector_distance: 1000  # Distance from center to detector in mm
+  # Output width; if null, DiffDRR uses the height value.
+  # width: null
 
 preprocessing:
-  # Hounsfield Unit value clipping range
+  # Optional clipping range applied before output normalization.
   clip_values: [-1024, 3071]  # [min_HU, max_HU]
   
-  # Normalization method for output images
+  # Output normalization method.
   normalize_method: 'uint8'  # 'uint8' or 'minmax'
 
-# Optional: view-specific angles (advanced)
-# If not specified, uses standard anatomical views
+# Optional per-view Euler angles in radians.
+# If omitted, the projector falls back to its built-in standard views.
 views:
   PA:
-    # Standard PA view (default: alpha=0, beta=0, gamma=0)
+    # Standard PA view in radians.
     alpha: 0.0
     beta: 0.0
     gamma: 0.0
     
   LR:
-    # Standard LR view (default: alpha=0, beta=0, gamma=pi/2)
-    alpha: 0.0
+    # Standard LR view in radians.
+    alpha: 1.5708  # pi/2 radians = 90 degrees
     beta: 0.0
-    gamma: 1.5708  # pi/2 radians = 90 degrees
+    gamma: 0.0
 
 # Output settings
 output:
-  # Save individual mask projections alongside CT projection
+  # Save individual mask projections alongside the CT projection.
   save_mask_projections: true
   
-  # Image format for projections
+  # Output image format used for both CT and mask projections.
   image_format: 'png'  # 'png' or 'jpg'
   
   # JPEG quality (if using jpg format)
@@ -53,5 +54,8 @@ output:
 
 # Logging configuration
 logging:
+  # Console and optional file log verbosity.
   level: 'INFO'  # 'DEBUG', 'INFO', 'WARNING', 'ERROR'
+
+  # When true, write projection.log in the chosen output directory.
   save_logs: true

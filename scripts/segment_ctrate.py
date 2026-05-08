@@ -122,8 +122,6 @@ class CTRateProcessor:
         """Create and return output directory structure."""
         output_dirs = {
             'segmentations': self.output_base_path / "segmentations",
-            'target_structures': self.output_base_path / "target_structures", 
-            'cropped': self.output_base_path / "cropped",
             'logs': self.output_base_path / "logs",
             'reports': self.output_base_path / "reports"
         }
@@ -264,7 +262,7 @@ class CTRateProcessor:
         self.logger.info(f"\n→ Processing case: {case_id}")
         
         # Check if already processed
-        case_output_dir = self.output_dirs['cropped'] / case_id
+        case_output_dir = self.output_dirs['segmentations'] / case_id
         if skip_existing and case_output_dir.exists():
             self.logger.info(f"   Skipping {case_id} - already processed")
             return {'case_id': case_id, 'status': 'skipped', 'reason': 'already_processed'}
