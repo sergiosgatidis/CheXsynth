@@ -10,8 +10,8 @@ Key components:
 """
 
 __version__ = "0.1.0"
-__author__ = "Your Name"
-__email__ = "your.email@example.com"
+__author__ = "Sergios Gatidis"
+__email__ = "sgatidis@stanford.edu"
 
 # Import main modules
 from . import segmentation

@@ -1,3 +1,5 @@
+from __future__ import annotations
+
 """
 Cropping utilities for medical image volumes and segmentation masks.
 

@@ -61,7 +61,7 @@ conda create -n chexsynth python=3.10
 conda activate chexsynth
 
 # Clone and install
-git clone https://github.com/sergiosgatidis/chexsynth.git
+git clone https://github.com/sergiosgatidis/CheXsynth.git
 cd CheXsynth
 pip install -r requirements.txt
 pip install -e .
@@ -185,10 +185,6 @@ The default validated views are:
 - `PA`: `alpha=0.0`, `beta=0.0`, `gamma=0.0`
 - `LR`: `alpha=1.5708`, `beta=0.0`, `gamma=0.0`
 
-## Contributing
-
-We welcome contributions! Please see `CONTRIBUTING.md` for guidelines.
-
 ## License
 
 This project is licensed under the MIT License - see the `LICENSE` file for details.
@@ -207,8 +203,8 @@ If you use CheXsynth in your research, please cite:
 ```bibtex
 @software{chexsynth,
   title={CheXsynth: Synthetic Chest X-ray Generation from 3D CT Volumes},
-  author={Your Name},
+    author={Gatidis, Sergios},
   year={2026},
-  url={https://github.com/sergiosgatidis/chexsynth}
+    url={https://github.com/sergiosgatidis/CheXsynth}
 }
 ```

@@ -9,13 +9,18 @@ with open("requirements.txt", "r", encoding="utf-8") as fh:
 setup(
     name="chexsynth",
     version="0.1.0",
-    author="Your Name",
-    author_email="your.email@example.com",
+    author="Sergios Gatidis",
+    author_email="sgatidis@stanford.edu",
     description="Synthetic Chest X-ray Generation from 3D CT Volumes with TotalSegmentator and DiffDRR",
     long_description=long_description,
     long_description_content_type="text/markdown",
-    url="https://github.com/sergiosgatidis/chexsynth",
+    url="https://github.com/sergiosgatidis/CheXsynth",
+    project_urls={
+        "Source": "https://github.com/sergiosgatidis/CheXsynth",
+        "Issues": "https://github.com/sergiosgatidis/CheXsynth/issues",
+    },
     packages=find_packages(),
+    include_package_data=True,
     classifiers=[
         "Development Status :: 3 - Alpha",
         "Intended Audience :: Science/Research",

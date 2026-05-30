@@ -1,0 +1,13 @@
+cff-version: 1.2.0
+title: CheXsynth
+message: If you use this software, please cite it using the metadata in this file.
+type: software
+authors:
+  - family-names: Gatidis
+    given-names: Sergios
+    email: sgatidis@stanford.edu
+repository-code: https://github.com/sergiosgatidis/CheXsynth
+license: MIT
+version: 0.1.0
+date-released: 2026-05-30
+abstract: Synthetic chest X-ray generation from 3D CT volumes with TotalSegmentator and DiffDRR.
