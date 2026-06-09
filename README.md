@@ -198,7 +198,7 @@ This project is licensed under the MIT License - see the `LICENSE` file for deta
 
 ## Citation
 
-If you use CheXsynth in your research, please cite:
+If you use CheXsynth in your research, please cite the repository and the CheXanatomy paper:
 
 ```bibtex
 @software{chexsynth,
@@ -206,5 +206,14 @@ If you use CheXsynth in your research, please cite:
     author={Gatidis, Sergios},
   year={2026},
     url={https://github.com/sergiosgatidis/CheXsynth}
+}
+
+@article{gatidis2026chexanatomy,
+    title={CheXanatomy: Anatomy-Aware Vision-Language Modeling for Chest Radiographs},
+    author={Gatidis, Sergios and Langlotz, Curtis and Bluethgen, Christian},
+    journal={arXiv preprint arXiv:2606.08420},
+    year={2026},
+    doi={10.48550/arXiv.2606.08420},
+    url={https://arxiv.org/abs/2606.08420}
 }
 ```
